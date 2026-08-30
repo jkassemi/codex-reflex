@@ -83,16 +83,16 @@ pub fn injection_context(matches: &[MatchedLesson]) -> String {
     lines.join("\n")
 }
 
-pub fn block_reason(matches: &[MatchedLesson]) -> Option<String> {
+pub fn block_reason(matches: &[MatchedLesson], pending: &PendingTool) -> Option<String> {
     matches.iter().find_map(|matched| {
         let predicates = lesson_predicates(&matched.lesson)?;
-        let preferred_command = predicates.preferred_command?;
-        if predicates.required_env.is_empty() {
+        let preferred_command = predicates.preferred_command.as_deref()?;
+        if predicates.required_env.is_empty() || !block_conditions_match(&predicates, pending) {
             return None;
         }
         Some(format!(
             "Reflex blocked this command because it violates a stored operational repair. Run `{}` instead. Do not call register_repair_episode for this same Reflex-provided repair.",
-            truncate(&preferred_command, 180)
+            truncate(preferred_command, 180)
         ))
     })
 }
@@ -112,10 +112,46 @@ pub fn pending_summary_json(pending: &PendingTool) -> serde_json::Value {
 
 fn match_score(lesson: &Lesson, pending: &PendingTool) -> Option<f64> {
     let predicates = lesson_predicates(lesson)?;
-    if structured_matches(&predicates, pending) && !structured_satisfied(&predicates, pending) {
+    if structured_matches(&predicates, pending)
+        && !structured_satisfied(&predicates, pending)
+        && (lesson.status == "active"
+            || block_conditions_match(&predicates, pending)
+            || candidate_context_matches(lesson, &predicates, pending))
+    {
         return Some(1.0);
     }
     None
+}
+
+fn candidate_context_matches(
+    lesson: &Lesson,
+    predicates: &LessonPredicates,
+    pending: &PendingTool,
+) -> bool {
+    let mut structural = predicates
+        .match_executables
+        .iter()
+        .map(|value| normalize(executable_basename(value)))
+        .collect::<BTreeSet<_>>();
+    if let Some(family) = predicates.command_family.as_deref() {
+        structural.insert(normalize(family));
+    }
+    let command_tokens = tokens(&command_text(&pending.tool_input_json));
+    lesson
+        .trigger_json
+        .get("positive_terms")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(normalize)
+        .any(|term| !structural.contains(&term) && command_tokens.contains(&term))
+}
+
+fn block_conditions_match(predicates: &LessonPredicates, pending: &PendingTool) -> bool {
+    let command = command_text(&pending.tool_input_json);
+    let profile = CommandProfile::from_command(&command);
+    conditions_match(&predicates.block_when, &profile, &command)
 }
 
 fn threshold(lesson: &Lesson) -> f64 {

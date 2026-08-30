@@ -693,14 +693,18 @@ Structured predicates must include `command_family` or at least one
 `match_executables` entry. `tool_family` alone is too broad to authorize
 injection.
 
+Predicates with `required_env` must also include a concrete
+`preferred_command` and an explicit non-empty `block_when`. Placeholder tokens
+such as `<repo>` are not valid commands.
+
 When `preferred_command` is present, injected context must put that command
 form before the prose hint.
 
-When a matching lesson has `required_env` and the pending command does not
-satisfy it, `PreToolUse` must block the command and put `preferred_command` in
-the block reason. The original command must not run. The block reason must tell
-the model not to call `register_repair_episode` for the same Reflex-provided
-repair.
+When a matching lesson has `required_env`, its `block_when` condition matches,
+and the pending command does not satisfy the required environment,
+`PreToolUse` must block the command and put `preferred_command` in the block
+reason. The original command must not run. The block reason must tell the model
+not to call `register_repair_episode` for the same Reflex-provided repair.
 
 `required_env` is authoritative. If it is present, `suppress_when` command text
 fragments must not suppress a block unless the pending command also satisfies
@@ -742,6 +746,9 @@ Example predicate payload:
     "env": {
       "PYTHONPATH": "/home/james/m19"
     }
+  },
+  "block_when": {
+    "command_contains": ["pytest"]
   }
 }
 ```

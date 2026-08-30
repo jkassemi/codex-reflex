@@ -59,7 +59,10 @@ fn pytest_env_predicates(root: &std::path::Path) -> domain::LessonPredicates {
             env: required_env,
             ..Default::default()
         },
-        ..Default::default()
+        block_when: domain::PredicateConditions {
+            command_contains: vec!["pytest".to_string()],
+            ..Default::default()
+        },
     }
 }
 
@@ -456,6 +459,64 @@ fn registration_requires_specific_predicates() {
     );
     assert!(result.is_err());
     assert!(store.list_lessons(10).expect("lessons").is_empty());
+}
+
+// SPEC: section 9
+#[test]
+fn overbroad_candidates_do_not_apply() {
+    let (_temp, root, store) = temp_project();
+    mcp::register_repair_episode(
+        &store,
+        RegisterRepairEpisodeInput {
+            case_id: None,
+            reusable: true,
+            failure_summary: "a project self-check rejected direct Python execution".to_string(),
+            repair_summary: "the named files were compiled before the project self-check".to_string(),
+            lesson_hint: "Compile the named files before running the project self-check.".to_string(),
+            trigger_description: "Running a project self-check after Python compilation.".to_string(),
+            avoid_when: vec![],
+            predicates: bash_predicates("python", &["python", "python3"]),
+            scope: "repo".to_string(),
+            risk_level: "low".to_string(),
+            confidence: 0.9,
+        },
+    )
+    .expect("register lesson");
+
+    let direct_python = json!({
+        "session_id": "direct-python",
+        "tool_name": "Bash",
+        "cwd": root.to_string_lossy(),
+        "tool_input": {"command": "python3 -c 'print(1)'"}
+    });
+    let output = hooks::pre_tool_use(&store, &direct_python).expect("pre hook");
+    assert!(output.as_object().expect("object").is_empty(), "{output}");
+
+    let mut required_env = BTreeMap::new();
+    required_env.insert("PYTHONPATH".to_string(), root.to_string_lossy().to_string());
+    let rejected = mcp::register_repair_episode(
+        &store,
+        RegisterRepairEpisodeInput {
+            case_id: None,
+            reusable: true,
+            failure_summary: "direct Python failed".to_string(),
+            repair_summary: "Python passed with PYTHONPATH".to_string(),
+            lesson_hint: "Set PYTHONPATH before Python.".to_string(),
+            trigger_description: "Running Python.".to_string(),
+            avoid_when: vec![],
+            predicates: domain::LessonPredicates {
+                command_family: Some("python".to_string()),
+                match_executables: vec!["python3".to_string()],
+                required_env,
+                preferred_command: Some("PYTHONPATH=<repo> python3".to_string()),
+                ..Default::default()
+            },
+            scope: "repo".to_string(),
+            risk_level: "low".to_string(),
+            confidence: 0.9,
+        },
+    );
+    assert!(rejected.is_err());
 }
 
 // SPEC: section 9

@@ -1,12 +1,18 @@
 {
   "name": "reflex",
-  "version": "0.1.0",
+  "version": "0.1.0+codex.20260830233932",
   "description": "Operational repair memory for OpenAI Codex CLI tool calls.",
   "author": {
     "name": "James Kassemi"
   },
   "license": "MIT OR Apache-2.0",
-  "keywords": ["codex", "plugin", "mcp", "tool-use", "memory"],
+  "keywords": [
+    "codex",
+    "plugin",
+    "mcp",
+    "tool-use",
+    "memory"
+  ],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
@@ -16,6 +22,9 @@
     "defaultPrompt": "Use Reflex to remember reusable operational repairs after failed supported Codex tool calls are successfully fixed.",
     "developerName": "James Kassemi",
     "category": "Developer Tools",
-    "capabilities": ["Read", "Write"]
+    "capabilities": [
+      "Read",
+      "Write"
+    ]
   }
 }

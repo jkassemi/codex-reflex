@@ -292,6 +292,31 @@ fn validate_predicates(predicates: &LessonPredicates) -> McpResult<()> {
             "predicates must include command_family or match_executables".to_string(),
         ));
     }
+    if !predicates.required_env.is_empty() {
+        if predicates.block_when == PredicateConditions::default() {
+            return Err(McpError::InvalidInput(
+                "required_env predicates must include an explicit block_when condition".to_string(),
+            ));
+        }
+        let preferred = predicates
+            .preferred_command
+            .as_deref()
+            .map(str::trim)
+            .filter(|command| !command.is_empty())
+            .ok_or_else(|| {
+                McpError::InvalidInput(
+                    "required_env predicates must include a preferred_command".to_string(),
+                )
+            })?;
+        if preferred
+            .split_whitespace()
+            .any(|token| token.len() > 2 && token.starts_with('<') && token.ends_with('>'))
+        {
+            return Err(McpError::InvalidInput(
+                "preferred_command must not contain placeholder tokens".to_string(),
+            ));
+        }
+    }
     Ok(())
 }
 

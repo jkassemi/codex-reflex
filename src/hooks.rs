@@ -86,7 +86,7 @@ pub fn pre_tool_use(store: &Store, event: &Value) -> HookResult<Value> {
             &retrieval::pending_summary_json(&pending),
         )?;
     }
-    if let Some(reason) = retrieval::block_reason(&matches) {
+    if let Some(reason) = retrieval::block_reason(&matches, &pending) {
         return Ok(json!({
             "decision": "block",
             "reason": reason
